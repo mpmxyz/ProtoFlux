@@ -110,7 +110,14 @@ namespace ProtoFlux.Runtimes.Execution
             if (pos < Top)
                 throw new ArgumentOutOfRangeException(nameof(offset));
 
-            Array.Copy(stack, Top - size, stack, pos, size);
+            if (size == 1)
+            {
+                stack[pos] = stack[Top - size];
+            }
+            else
+            {
+                Array.Copy(stack, Top - size, stack, pos, size);
+            }
 
             // clear the previous data
             Array.Clear(stack, Top, size);
@@ -132,7 +139,14 @@ namespace ProtoFlux.Runtimes.Execution
             if (pos < newTop)
                 throw new ArgumentOutOfRangeException(nameof(offset));
 
-            Array.Copy(stack, pos, stack, Top, size);
+            if (size==1)
+            {
+                stack[Top] = stack[pos];
+            }
+            else
+            {
+                Array.Copy(stack, pos, stack, Top, size);
+            }
 
             Top = newTop;
         }
