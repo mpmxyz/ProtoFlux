@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Text;
 using System.Threading.Tasks;
 using ProtoFlux.Core;
@@ -21,6 +22,7 @@ namespace ProtoFlux.Runtimes.Execution
         public bool IsLocal { get; private set; }
 
         List<EvaluationAction<C>> evaluationSequence = new List<EvaluationAction<C>>();
+        private Action<C> compiled = null;
 
         public EvaluationSequence(ExecutionRuntime<C> runtime, List<IOutput> outputs)
         {
@@ -138,6 +140,17 @@ namespace ProtoFlux.Runtimes.Execution
                     }
                 }
             }
+            return;
+            var contextParameter = Expression.Parameter(typeof(C), "context");
+            var contextStackLayout = Expression.PropertyOrField(contextParameter, nameof(ExecutionContext.stackLayout));
+            List<Expression> expressions = new();
+            foreach (var action in evaluationSequence)
+            {
+                //TODO: is action.stackLayout constant?
+                expressions.Add(Expression.Assign(contextStackLayout, Expression.Constant(action.stackLayout)));
+                expressions.Add(Expression.Call(Expression.Constant(action.node), typeof(IExecutionNode<C>).GetMethod(nameof(IExecutionNode<C>.Evaluate)), contextParameter));
+            }
+            compiled = Expression.Lambda<Action<C>>(Expression.Block(expressions), contextParameter).Compile();
         }
 
         bool BuildRecursive(IExecutionNode<C> node, EvaluationBuildContext<C> context)
@@ -382,6 +395,12 @@ namespace ProtoFlux.Runtimes.Execution
                     return;
 
                 Runtime.MarkEvaluated(firstNode, context);
+            }
+
+            if (compiled != null)
+            {
+                compiled(context);
+                return;
             }
 
             // Evaluate all the nodes in the sequence

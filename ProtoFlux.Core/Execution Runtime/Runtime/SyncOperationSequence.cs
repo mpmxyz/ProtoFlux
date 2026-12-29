@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
+using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 using ProtoFlux.Core;
@@ -15,6 +17,7 @@ namespace ProtoFlux.Runtimes.Execution
         }
 
         public override bool IsAsync => false;
+        Func<C, IOperation>? compiled = null;
 
         protected override ExecutionOperationHandler<C> GetHandler(IOperation operation)
         {
@@ -55,8 +58,50 @@ namespace ProtoFlux.Runtimes.Execution
             }
         }
 
+        public override void Build()
+        {
+            base.Build();
+            return;
+            //TODO: async compile
+            var context = Expression.Parameter(typeof(C), "context");
+            var runtime = Expression.Constant(Runtime);
+            var undirty = Expression.IfThen(
+                test: Expression.Call(runtime, typeof(ExecutionRuntime<C>).GetMethod(nameof(ExecutionRuntime<C>.IsEvaluationDirty)), context),
+                ifTrue: Expression.Call(runtime, typeof(ExecutionRuntime<C>).GetMethod(nameof(ExecutionRuntime<C>.ClearEvaluatedFlags), BindingFlags.NonPublic | BindingFlags.Instance), context));
+            var nullReference = Expression.Constant(null, typeof(IOperation));
+
+            Expression? next = null;
+            foreach (var operation in operationSequence.AsEnumerable().Reverse())
+            {
+                var operationResult = Expression.Block(
+                    undirty,
+                    Expression.Call(Expression.Constant(operation), typeof(ExecutionOperationHandler<C>).GetMethod(nameof(ExecutionOperationHandler<C>.Invoke)), context)
+                );
+                if (next == null)
+                {
+                    next = operationResult;
+                }
+                else
+                {
+                    next = Expression.Condition(
+                        test: Expression.NotEqual(operationResult, nullReference),
+                        ifTrue: next,
+                        ifFalse: nullReference
+                    );
+                }
+            }
+
+            next ??= nullReference;
+
+            compiled = Expression.Lambda<Func<C, IOperation>>(next, context).Compile();
+        }
+
         public override IOperation ExecuteSync(C context)
         {
+            if (compiled != null)
+            {
+                return compiled(context);
+            }
             IOperation next = null;
 
             foreach (var operation in operationSequence)

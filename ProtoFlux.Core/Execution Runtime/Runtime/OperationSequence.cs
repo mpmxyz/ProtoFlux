@@ -39,7 +39,7 @@ namespace ProtoFlux.Runtimes.Execution
             this.origin = origin;
         }
 
-        void IOperationSequence<C>.Build()
+        public virtual void Build()
         {
             IOperation operation = origin;
             IOperation initialOperationSkip = null;
