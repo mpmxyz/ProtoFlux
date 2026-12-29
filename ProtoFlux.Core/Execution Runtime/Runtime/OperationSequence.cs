@@ -25,10 +25,10 @@ namespace ProtoFlux.Runtimes.Execution
         where O : class, IOperation
         where H : Delegate
     {
-        public ExecutionRuntime<C> Runtime { get; private set; }
+        public ExecutionRuntime<C> Runtime { get; }
         public int SequenceSteps => operationSequence.Count;
 
-        O origin;
+        readonly O origin;
         protected List<H> operationSequence { get; private set; } = new List<H>();
 
         public abstract bool IsAsync { get; }
