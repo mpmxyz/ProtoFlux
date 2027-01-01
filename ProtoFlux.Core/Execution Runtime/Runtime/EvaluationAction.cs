@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+﻿using System.Runtime.CompilerServices;
 
 namespace ProtoFlux.Runtimes.Execution
 {
@@ -22,6 +18,13 @@ namespace ProtoFlux.Runtimes.Execution
         {
             this.node = node;
             this.stackLayout = default;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)] //TODO: test difference
+        public void Run(C context)
+        {
+            context.stackLayout = stackLayout;
+            node.Evaluate(context);
         }
 
         public override string ToString() => $"Eval: {node}. StackLayout: {stackLayout}";

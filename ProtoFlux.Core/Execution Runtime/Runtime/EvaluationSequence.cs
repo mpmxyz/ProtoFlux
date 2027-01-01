@@ -409,8 +409,7 @@ namespace ProtoFlux.Runtimes.Execution
             // Evaluate all the nodes in the sequence
             foreach (var action in evaluationSequence)
             {
-                context.stackLayout = action.stackLayout;
-                action.node.Evaluate(context);
+                action.Run(context);
             }
         }
 
