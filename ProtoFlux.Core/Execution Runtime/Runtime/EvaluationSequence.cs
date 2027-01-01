@@ -10,12 +10,16 @@ namespace ProtoFlux.Runtimes.Execution
     internal class EvaluationSequence<C>
         where C : ExecutionContext
     {
-        public ExecutionRuntime<C> Runtime { get; private set; }
+        public const long OPTIMIZATION_CHECK_INTERVAL = 10000;
+
+        public ExecutionRuntime<C> Runtime { get; }
 
         bool isRoot;
         HashSet<IExecutionNode<C>> rootNodes = new HashSet<IExecutionNode<C>>();
         IExecutionNode<C> firstNode;
         List<IOutput> outputs;
+        long evaluationCalls = 0;
+        long cacheHits = 0;
 
         public int Index { get; private set; }
         public bool IsLocal { get; private set; }
@@ -334,6 +338,11 @@ namespace ProtoFlux.Runtimes.Execution
             return !isLocalNode;
         }
 
+        internal void CheckForOptimization()
+        {
+
+        }
+
         internal T EvaluateValue<T>(IOutput output, C context)
             where T : unmanaged
         {
@@ -374,12 +383,21 @@ namespace ProtoFlux.Runtimes.Execution
 
         internal void Evaluate(C context)
         {
+            evaluationCalls++;
+
+            if (evaluationCalls % OPTIMIZATION_CHECK_INTERVAL == 0)
+            {
+                CheckForOptimization();
+            }
             if (IsLocal && !isRoot)
             {
                 // already been evaluated, result is stored, so nothing more to do
                 // TODO!!! Is this actually correct? There can be multiple nodes and some of them might be evaluated, while others not
                 if (Runtime.IsEvaluated(firstNode, context))
+                {
+                    cacheHits++;
                     return;
+                }
 
                 Runtime.MarkEvaluated(firstNode, context);
             }
