@@ -11,6 +11,7 @@ namespace ProtoFlux.Runtimes.Execution
         where C : ExecutionContext
     {
         public const long OPTIMIZATION_CHECK_INTERVAL = 10000;
+        public const int MIN_ELEMENTS_FOR_COMPILATION = 4;
 
         public ExecutionRuntime<C> Runtime { get; }
         public long EvaluateCalls { get; private set; } = 0;
@@ -25,6 +26,7 @@ namespace ProtoFlux.Runtimes.Execution
         public bool IsLocal { get; private set; }
 
         List<EvaluationAction<C>> evaluationSequence = new List<EvaluationAction<C>>();
+        private Action<C> CompiledAction;
 
         public EvaluationSequence(ExecutionRuntime<C> runtime, List<IOutput> outputs)
         {
@@ -345,6 +347,22 @@ namespace ProtoFlux.Runtimes.Execution
             {
             }
 
+            if (evaluationSequence.Count >= MIN_ELEMENTS_FOR_COMPILATION && CompiledAction == null)
+            {
+                ForceCompile();
+            }
+        }
+
+        internal void ForceCompile()
+        {
+            var contextParameter = Expression.Parameter(typeof(C), "context");
+            var actions = new List<Expression>();
+            foreach (EvaluationAction<C> action in evaluationSequence)
+            {
+                actions.Add(Expression.Assign(Expression.PropertyOrField(contextParameter, nameof(ExecutionContext.stackLayout)), Expression.Constant(action.stackLayout)));
+                actions.Add(Expression.Call(Expression.Constant(action.node), nameof(IExecutionNode<C>.Evaluate), null, contextParameter));
+            }
+            CompiledAction = Expression.Lambda<Action<C>>(Expression.Block(actions), contextParameter).Compile();
         }
 
         internal T EvaluateValue<T>(IOutput output, C context)
@@ -404,6 +422,12 @@ namespace ProtoFlux.Runtimes.Execution
                 }
 
                 Runtime.MarkEvaluated(firstNode, context);
+            }
+           
+            if (CompiledAction != null)
+            {
+                CompiledAction(context);
+                return;
             }
 
             // Evaluate all the nodes in the sequence
