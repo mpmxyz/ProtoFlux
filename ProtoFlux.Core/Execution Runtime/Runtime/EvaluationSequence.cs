@@ -340,6 +340,10 @@ namespace ProtoFlux.Runtimes.Execution
 
         internal void CheckForOptimization()
         {
+            bool changed = false;
+            if (changed)
+            {
+            }
 
         }
 
