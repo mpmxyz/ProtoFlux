@@ -1,8 +1,8 @@
-﻿using ProtoFlux.Core;
-using ProtoFlux.Runtimes.Execution;
+﻿using ProtoFlux.Runtimes.Execution;
 using ProtoFlux.Runtimes.Execution.Nodes;
 using ExecutionContext = ProtoFlux.Runtimes.Execution.ExecutionContext;
 using ProtoFlux.Core.TestNodes;
+using System.Diagnostics;
 
 namespace ProtoFlux.Core.Tests
 {
@@ -125,6 +125,69 @@ namespace ProtoFlux.Core.Tests
             Assert.AreEqual(false, sequence[0]);
             Assert.AreEqual(true, sequence[1]);
             Assert.AreEqual(false, sequence[2]);
+        }
+
+        [TestMethod]
+        public void ForLoop_Parasitic()
+        {
+            int[] unusedCounts = [0, 1, 2, 3];
+            foreach (int unusedAddCount in unusedCounts)
+            {
+                var sequence = new List<int>();
+
+                var group = new NodeGroup("Group");
+                var runtime = group.AddRuntime<ExecutionRuntime<ExecutionContext>>();
+
+                var startStep = runtime.AddNode<TestImpulseNode>();
+                var testFor = runtime.AddNode<For>();
+                var iterations = runtime.AddNode<ValueConstant<int>>();
+                var value = runtime.AddNode<ValueConstant<int>>();
+                var accumulator = runtime.AddNode<LocalValue<int>>();
+                var usedAdd = runtime.AddNode<TestAddNodeInt>();
+                var writeNode = runtime.AddNode<ValueWrite<int>>();
+
+                startStep.Next.Target = testFor;
+
+                iterations.Value = 1000000;
+
+                testFor.Count.Source = iterations;
+                testFor.LoopIteration.Target = writeNode;
+
+                writeNode.Variable.Target = accumulator;
+                writeNode.Value.Source = usedAdd;
+
+                value.Value = 123123;
+                usedAdd.A.Source = value;
+
+                for (int i = 0; i < unusedAddCount; i++)
+                {
+                    var unusedAdd1 = runtime.AddNode<TestAddNodeInt>();
+                    var unusedAdd2 = runtime.AddNode<TestAddNodeInt>();
+                    var unusedWrite = runtime.AddNode<ValueWrite<int>>();
+                    unusedAdd1.A.Source = usedAdd;
+                    unusedAdd2.A.Source = unusedAdd1;
+                    unusedWrite.Value.Source = unusedAdd2;
+                }
+
+                runtime.AddImpulseImport(startStep);
+
+                runtime.Rebuild();
+
+                for (int step = 0; step < 2; step++){
+                    var context = new ExecutionContext();
+                    
+                    runtime.BeginStackFrame(context);
+
+                    var stopwatch = Stopwatch.StartNew();
+
+                    runtime.ExecuteImpulseImport(0, context);
+
+                    var duration = stopwatch.Elapsed.TotalMilliseconds;
+                    Console.WriteLine($"{unusedAddCount} -> {duration} ms");
+
+                    runtime.EndStackFrame(context);
+                }
+            }
         }
 
         [TestMethod]
