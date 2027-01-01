@@ -1,9 +1,8 @@
-﻿using System;
+﻿using ProtoFlux.Core;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
-using ProtoFlux.Core;
 
 namespace ProtoFlux.Runtimes.Execution
 {
@@ -11,6 +10,8 @@ namespace ProtoFlux.Runtimes.Execution
         where C : ExecutionContext
     {
         public const long OPTIMIZATION_CHECK_INTERVAL = 10000;
+        public const long MIN_CALLS_BEFORE_INLINING = 10000;
+        public const float MAX_CACHE_PERCENTAGE_FOR_INLINING = 0.2f;
 
         public ExecutionRuntime<C> Runtime { get; }
         public long EvaluateCalls { get; private set; } = 0;
@@ -25,6 +26,8 @@ namespace ProtoFlux.Runtimes.Execution
         public bool IsLocal { get; private set; }
 
         List<EvaluationAction<C>> evaluationSequence = new List<EvaluationAction<C>>();
+
+        bool ShouldBeInlined => EvaluateCalls >= MIN_CALLS_BEFORE_INLINING && (float)CacheHits / EvaluateCalls < MAX_CACHE_PERCENTAGE_FOR_INLINING; //TODO: inline smaller sequences earlier
 
         public EvaluationSequence(ExecutionRuntime<C> runtime, List<IOutput> outputs)
         {
@@ -106,6 +109,8 @@ namespace ProtoFlux.Runtimes.Execution
         // Build the evaluation sequence
         internal void Build(EvaluationBuildContext<C> context)
         {
+            //Clearing enables rebuilding an existing sequence
+            evaluationSequence.Clear();
             // Recursively walk the nodes
             foreach (var node in rootNodes)
             {
@@ -216,7 +221,7 @@ namespace ProtoFlux.Runtimes.Execution
                 // check if it has its own sequence, in which case it'll reference this sequence to evaluate
                 var sequence = Runtime.GetSequence(node);
 
-                if (sequence != null)
+                if (sequence != null && !sequence.ShouldBeInlined)
                 {
                     if (sequence == this)
                         isLocalNode = true;
@@ -341,10 +346,20 @@ namespace ProtoFlux.Runtimes.Execution
         internal void CheckForOptimization()
         {
             bool changed = false;
-            if (changed)
+            
+            foreach (EvaluationAction<C> action in evaluationSequence)
             {
+                if (action.node is EvaluateSequence<C> containedSequence && containedSequence.Sequence.ShouldBeInlined)
+                {
+                    //Something can be inlined!
+                    changed = true;
+                }
             }
 
+            if (changed)
+            {
+                Build(new EvaluationBuildContext<C>());
+            }
         }
 
         internal T EvaluateValue<T>(IOutput output, C context)
