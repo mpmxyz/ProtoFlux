@@ -13,13 +13,13 @@ namespace ProtoFlux.Runtimes.Execution
         public const long OPTIMIZATION_CHECK_INTERVAL = 10000;
 
         public ExecutionRuntime<C> Runtime { get; }
+        public long EvaluateCalls { get; private set; } = 0;
+        public long CacheHits { get; private set; } = 0;
 
         bool isRoot;
         HashSet<IExecutionNode<C>> rootNodes = new HashSet<IExecutionNode<C>>();
         IExecutionNode<C> firstNode;
         List<IOutput> outputs;
-        long evaluationCalls = 0;
-        long cacheHits = 0;
 
         public int Index { get; private set; }
         public bool IsLocal { get; private set; }
@@ -383,9 +383,9 @@ namespace ProtoFlux.Runtimes.Execution
 
         internal void Evaluate(C context)
         {
-            evaluationCalls++;
+            EvaluateCalls++;
 
-            if (evaluationCalls % OPTIMIZATION_CHECK_INTERVAL == 0)
+            if (EvaluateCalls % OPTIMIZATION_CHECK_INTERVAL == 0)
             {
                 CheckForOptimization();
             }
@@ -395,7 +395,7 @@ namespace ProtoFlux.Runtimes.Execution
                 // TODO!!! Is this actually correct? There can be multiple nodes and some of them might be evaluated, while others not
                 if (Runtime.IsEvaluated(firstNode, context))
                 {
-                    cacheHits++;
+                    CacheHits++;
                     return;
                 }
 
