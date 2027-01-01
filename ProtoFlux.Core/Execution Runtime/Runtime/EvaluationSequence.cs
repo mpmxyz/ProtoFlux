@@ -360,8 +360,7 @@ namespace ProtoFlux.Runtimes.Execution
             var actions = new List<Expression>();
             foreach (EvaluationAction<C> action in evaluationSequence)
             {
-                actions.Add(Expression.Assign(Expression.PropertyOrField(contextParameter, nameof(ExecutionContext.stackLayout)), Expression.Constant(action.stackLayout)));
-                actions.Add(Expression.Call(Expression.Constant(action.node), nameof(IExecutionNode<C>.Evaluate), null, contextParameter));
+                actions.Add(Expression.Call(Expression.Constant(action), nameof(EvaluationAction<C>.Run), null, contextParameter));
             }
             CompiledAction = Expression.Lambda<Action<C>>(Expression.Block(actions), contextParameter).Compile();
         }
