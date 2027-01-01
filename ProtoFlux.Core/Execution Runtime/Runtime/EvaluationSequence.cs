@@ -345,6 +345,7 @@ namespace ProtoFlux.Runtimes.Execution
             bool changed = false;
             if (changed)
             {
+                CompiledAction = null;
             }
 
             if (evaluationSequence.Count >= MIN_ELEMENTS_FOR_COMPILATION && CompiledAction == null)
